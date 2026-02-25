@@ -34,7 +34,7 @@ CLIFS measures this phenomenon through multiple complementary approaches:
   <img src="images/method.png" alt="CLIFS Architecture Diagram" width="700" style="border-radius: 15px;"/>
 </p>
 
-1. **Masked Language Model Identity Fusion (MLMIF)**: Uses transformer models to compute bidirectional (reciprocal) conceptual similarity scores between identity and target words [the scores; $f(I, T)$ (Fusion Proximity), $K_f$ (Fictive Kinship), $S_{I \to T}$, and $S_{T \to I}$ (the directional proximity scores), described fully in the paper].
+1. **Masked Language Model Identity Fusion (MLMIF)**: Uses transformer models to compute bidirectional (reciprocal) conceptual similarity scores between first-person singular pronouns (I: *i, me, my, mine, myself*) and first-person plural pronouns (T: *we, us, our, ours, ourselves*) [the scores; $f(I, T)$ (Fusion Proximity), $K_f$ (Fictive Kinship), $S_{I \to T}$, and $S_{T \to I}$ (the directional proximity scores), described fully in the paper]. Supports 60+ languages via the `language=` parameter (see [Multilingual Support](#multilingual-support)).
 2. **naive Unquestioning Affiliation Index (nUAI)**: Measures affiliation and cognitive processing patterns in text. Based on Ashokkumar & Pennebaker (2022). The naive version is introduced in the Wright et al. (2025) paper. However, the full version can be found in libs/ directory for reference.
 3. **Violence Risk Index Lite (VRI-lite)**: Tracks fusion-related (kinship) and identification vocabulary usage. Based on Ebner et al. (2023). The lite version here only includes the core markers relevant to fusion, omitting additional violence risk factors (and irrelevant narrative categories which include harmful content). The full version is used as comparison in the EMNLP 2025 paper, but is not included in the public repository to avoid ethical concerns. CLIFS itself only uses the lite version (Wright et al., 2025).
 4. **ModernBERT Classification**: Fine-tuned transformer model for direct fusion classification and softmax probabilities.
@@ -111,12 +111,16 @@ df = pd.read_csv('your_data.csv')  # Must have 'text' column
 
 # Define known groups for your analysis
 # (targets you already know about in your data)
-# NOTE: This parameter is optional; if not provided, CLIFS will use
-# default generic group words. However, it is highly recommended to
-# specify relevant groups for best performance. The list is expanded
-# by the CLIFS system to include related terms.
+# NOTE: This parameter is optional and is only used by the Kin Fusion (KtoT) score.
+# The I/T pronoun-based identity fusion scores (ItoT, TtoI, mlmif) do not rely on
+# known_groups; they use first-person singular vs. plural pronouns for the target
+# language. However, specifying relevant groups can improve the kin fusion score.
 KNOWN_GROUPS = ["your", "target", "groups"]
 # e.g., KNOWN_GROUPS = {"religion", "religious", "church", "god", "college", "university", "school", "usa", "country", "america"}
+
+# Specify the language of your text (BCP-47 tag, defaults to "en").
+# See the Multilingual Support section for all supported language codes.
+LANGUAGE = "en"  # e.g., "es" for Spanish, "fr" for French, "zh" for Chinese
 ```
 
 #### CLIFS
@@ -140,6 +144,22 @@ df_regression = clifs.clifs(
 )
 ```
 
+You can also compute the MLMIF scores directly for a single text or a DataFrame,
+passing the `language=` parameter for multilingual support:
+
+```python
+from clifs import clifs, masked_lm_identity_fusion as mlmif
+
+# Single text (English)
+ItoT, TtoI, KtoT, fusion_score = clifs.obtain_mlmif(text, KNOWN_GROUPS)
+
+# Single text (Spanish)
+ItoT, TtoI, KtoT, fusion_score = clifs.obtain_mlmif(text, KNOWN_GROUPS, language="es")
+
+# DataFrame (French)
+df = clifs.obtain_mlmif_all(df, KNOWN_GROUPS, language="fr")
+```
+
 #### CLIFS Ensemble
 
 ```python
@@ -153,6 +173,62 @@ df_ensemble = clifs.clifs(
 )
 
 ```
+
+## Multilingual Support
+
+The MLMIF component now supports **60+ languages** out of the box. The identity fusion score is computed using first-person singular pronouns (I) and first-person plural pronouns (T/we) for the target language, using `bert-base-multilingual-cased` as the default masked language model.
+
+Pass the BCP-47 language code via the `language=` parameter to `obtain_mlmif`, `obtain_mlmif_all`, or the underlying `compute_identity_to_target_score` / `compute_target_to_identity_score` / `compute_kin_fusion_score` functions. Unknown codes fall back to English automatically.
+
+### Supported Language Codes
+
+| Code | Language | Code | Language | Code | Language |
+|------|----------|------|----------|------|----------|
+| `en` | English | `fr` | French | `de` | German |
+| `es` | Spanish | `it` | Italian | `pt` | Portuguese |
+| `ru` | Russian | `zh` | Chinese (Simplified) | `zh-Hant` | Chinese (Traditional) |
+| `ja` | Japanese | `ko` | Korean | `ar` | Arabic |
+| `hi` | Hindi | `bn` | Bengali | `ur` | Urdu |
+| `tr` | Turkish | `sv` | Swedish | `nl` | Dutch |
+| `pl` | Polish | `cs` | Czech | `fi` | Finnish |
+| `el` | Greek | `he` | Hebrew | `vi` | Vietnamese |
+| `th` | Thai | `ms` | Malay | `id` | Indonesian |
+| `tl` | Tagalog | `fa` | Persian | `uk` | Ukrainian |
+| `hu` | Hungarian | `ro` | Romanian | `bg` | Bulgarian |
+| `da` | Danish | `no` | Norwegian | `et` | Estonian |
+| `sk` | Slovak | `lt` | Lithuanian | `lv` | Latvian |
+| `sl` | Slovenian | `hr` | Croatian | `sr` | Serbian |
+| `mk` | Macedonian | `ga` | Irish | `is` | Icelandic |
+| `mt` | Maltese | `cy` | Welsh | `sq` | Albanian |
+| `bs` | Bosnian | `az` | Azerbaijani | `kk` | Kazakh |
+| `uz` | Uzbek | `hy` | Armenian | `ka` | Georgian |
+| `sw` | Swahili | `xh` | Xhosa | `zu` | Zulu |
+| `af` | Afrikaans | `ca` | Catalan | `gl` | Galician |
+| `su` | Sundanese | | | | |
+
+### Example
+
+```python
+from clifs import masked_lm_identity_fusion as mlmif
+
+model, tokenizer, nlp = mlmif.load_model_nlp_and_tokenizer(device='cpu')
+
+# French text
+text_fr = "Je suis fier de notre équipe. Nous avons tout donné ensemble."
+ItoT = mlmif.compute_identity_to_target_score(text_fr, [], model, tokenizer, nlp, 'cpu', language="fr")
+TtoI = mlmif.compute_target_to_identity_score(text_fr, [], model, tokenizer, nlp, 'cpu', language="fr")
+score = mlmif.compute_fusion_proximity_score(ItoT, TtoI)
+print(f"Fusion score (fr): {score:.4f}")
+
+# Spanish text
+text_es = "Yo estoy orgulloso de nosotros. Nuestro equipo es increíble."
+ItoT = mlmif.compute_identity_to_target_score(text_es, [], model, tokenizer, nlp, 'cpu', language="es")
+TtoI = mlmif.compute_target_to_identity_score(text_es, [], model, tokenizer, nlp, 'cpu', language="es")
+score = mlmif.compute_fusion_proximity_score(ItoT, TtoI)
+print(f"Fusion score (es): {score:.4f}")
+```
+
+> **Note:** The spaCy model used by `load_model_nlp_and_tokenizer` defaults to `xx_sent_ud_sm` (a multilingual sentence segmentation model). For best tokenisation quality in a specific language, pass the appropriate spaCy model name (e.g., `es_core_news_sm` for Spanish). If the named model is not installed, CLIFS automatically falls back to a blank spaCy model for that language code, and finally to a language-agnostic blank model.
 
 ## Output Features
 
@@ -253,7 +329,7 @@ This research framework is developed by Devin R. Wright. For questions, issues, 
 
 ## Ethical Use
 
-CLIFS is a research tool intended to augment—not replace—human judgment, especially in sensitive domains such as violence risk assessment. While CLIFS achieves strong performance, it inherits limitations from its training data (English-language, U.S.-based essays and synthetic AI-generated data) and should not be assumed to generalize universally across cultures or contexts. This will be addressed in future work. Scores should always be interpreted alongside other sources of information and not as standalone determinants.
+CLIFS is a research tool intended to augment—not replace—human judgment, especially in sensitive domains such as violence risk assessment. While CLIFS achieves strong performance, it inherits limitations from its training data (English-language, U.S.-based essays and synthetic AI-generated data). The multilingual MLMIF component extends pronoun-based fusion detection to 60+ languages using `bert-base-multilingual-cased`; however, the downstream Random Forest classifier and fine-tuned ModernBERT model were trained on English data and may not generalise equally well to other languages. Cross-lingual performance should be validated before deployment in non-English contexts. Scores should always be interpreted alongside other sources of information and not as standalone determinants.
 
 ## Citation
 
