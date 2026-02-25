@@ -48,28 +48,28 @@ for var in ['device', 'sbert_model', 'mbert_fine_tuned', 'clifs_model', 'clifs_m
             'docs_df']:
     globals()[var] = None
 
-def obtain_mlmif_all(df, known_groups, device=None, column='write'):
+def obtain_mlmif_all(df, known_groups, device=None, column='write', language='en'):
     global mbert_base, tokenizer, nlp
     if device is None:
         device = globals()['device']
     # obtain the mlmif scores
-    # from the base Modern BERT model
+    # from the base multilingual BERT model
     KNOWN_GROUPS = known_groups
-    df['ItoT'] = df[column].apply(lambda x: mlmif.compute_identity_to_target_score(x, KNOWN_GROUPS, mbert_base, tokenizer, nlp, device))
-    df['TtoI'] = df[column].apply(lambda x: mlmif.compute_target_to_identity_score(x, KNOWN_GROUPS, mbert_base, tokenizer, nlp, device))
-    df['KtoT'] = df[column].apply(lambda x: mlmif.compute_kin_fusion_score(x, KNOWN_GROUPS, mbert_base, tokenizer, nlp, device))
+    df['ItoT'] = df[column].apply(lambda x: mlmif.compute_identity_to_target_score(x, KNOWN_GROUPS, mbert_base, tokenizer, nlp, device, language=language))
+    df['TtoI'] = df[column].apply(lambda x: mlmif.compute_target_to_identity_score(x, KNOWN_GROUPS, mbert_base, tokenizer, nlp, device, language=language))
+    df['KtoT'] = df[column].apply(lambda x: mlmif.compute_kin_fusion_score(x, KNOWN_GROUPS, mbert_base, tokenizer, nlp, device, language=language))
     df['mlmif'] = df.apply(lambda x: mlmif.compute_fusion_proximity_score(x['ItoT'], x['TtoI']), axis=1)
     return df
 
-def obtain_mlmif(text, known_groups, device=None):
+def obtain_mlmif(text, known_groups, device=None, language='en'):
     if device is None:
         device = globals()['device']
     # obtain the mlmif scores
-    # from the base Modern BERT model
+    # from the base multilingual BERT model
     KNOWN_GROUPS = known_groups
-    ItoT = mlmif.compute_identity_to_target_score(text, KNOWN_GROUPS, mbert_base, tokenizer, nlp, device)
-    TtoI = mlmif.compute_target_to_identity_score(text, KNOWN_GROUPS, mbert_base, tokenizer, nlp, device)
-    KtoT = mlmif.compute_kin_fusion_score(text, KNOWN_GROUPS, mbert_base, tokenizer, nlp, device)
+    ItoT = mlmif.compute_identity_to_target_score(text, KNOWN_GROUPS, mbert_base, tokenizer, nlp, device, language=language)
+    TtoI = mlmif.compute_target_to_identity_score(text, KNOWN_GROUPS, mbert_base, tokenizer, nlp, device, language=language)
+    KtoT = mlmif.compute_kin_fusion_score(text, KNOWN_GROUPS, mbert_base, tokenizer, nlp, device, language=language)
     mlmif_score = mlmif.compute_fusion_proximity_score(ItoT, TtoI)
     return ItoT, TtoI, KtoT, mlmif_score
    
