@@ -43,15 +43,107 @@ CLIFS measures this phenomenon through multiple complementary approaches:
 7. **CLIFS Random Forest**: A Random Forest model utilizing outputs from the above components as features and trained to predict identity fusion levels (both regression and classification).
 8. **Ensemble Methods**: Combines multiple models for robust classification (only for classification).
 
-## Installation
+## Google Colab Quick Start (Recommended — Free GPU)
+
+The easiest way to run CLIFS is via [Google Colab](https://colab.research.google.com/), which provides free GPU access. Copy and run the cells below in a new Colab notebook. Make sure to select a GPU runtime first: **Runtime → Change runtime type → T4 GPU**.
+
+**Cell 1 — Verify GPU availability:**
+
+```python
+!nvidia-smi
+```
+
+**Cell 2 — Clone the repository:**
+
+```python
+!git clone https://github.com/rainfireliang/CLIFS_Multi.git
+%cd CLIFS_Multi
+```
+
+**Cell 3 — Install dependencies:**
+
+```python
+# PyTorch with CUDA (Colab typically ships with a compatible version; reinstall only if needed)
+!pip install -q torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+
+# Core dependencies
+!pip install -q sentence-transformers scikit-learn pandas "gensim>=4.0" nltk openai spacy faiss-gpu
+
+# Multilingual spaCy model used by the MLMIF component
+!python -m spacy download xx_sent_ud_sm
+
+# Pinned transformers commit required by CLIFS
+!pip install -q git+https://github.com/huggingface/transformers.git@31ab7168ff7e07f61c90134e5238c4d97606aa70
+```
+
+**Cell 4 — Install the CLIFS package:**
+
+```python
+!pip install -q -e libs/clifs --use-pep517
+```
+
+**Cell 5 — Download the fine-tuned ModernBERT model:**
+
+```python
+import os, subprocess
+
+DIR = "models/best_mbert_model/best_mbert_model/modern_BERT_fusion_augmented_data_finegrain"
+os.makedirs(DIR, exist_ok=True)
+
+result = subprocess.run(
+    ["curl", "-s", "https://api.github.com/repos/rainfireliang/CLIFS_Multi/releases/tags/v0.1.0"],
+    capture_output=True, text=True
+)
+import json, urllib.request
+assets = json.loads(result.stdout).get("assets", [])
+for asset in assets:
+    url = asset["browser_download_url"]
+    fname = os.path.join(DIR, os.path.basename(url))
+    print(f"Downloading {os.path.basename(url)} ...")
+    urllib.request.urlretrieve(url, fname)
+print("Download complete.")
+```
+
+**Cell 6 — Run CLIFS on example text:**
+
+```python
+import pandas as pd
+from clifs import clifs
+
+# Example texts (replace with your own data)
+texts = [
+    "I am proud to be an American. We owe allegiance to our country. We the people are the ones who make it strong.",
+    "I went to a Lutheran grade school. I now live a moderate distance from my parents.",
+    "I did not have a good time when I attended this university. I don't have positive feelings about this school.",
+]
+df = pd.DataFrame({"text": texts})
+
+KNOWN_GROUPS = []   # optional: list known target groups to improve KtoT score
+LANGUAGE = "en"     # BCP-47 language code; see Multilingual Support section
+
+# Classification (low / medium / high)
+df_results = clifs.clifs(df=df, known_groups=KNOWN_GROUPS, save_path="results.csv")
+print(df_results[["text", "clifs"]])
+```
+
+> **Tip:** To persist models and results across Colab sessions, mount Google Drive before cloning:
+> ```python
+> from google.colab import drive
+> drive.mount('/content/drive')
+> %cd /content/drive/MyDrive   # clone into Drive so files survive restarts
+> ```
+
+---
+
+## Installation (Local)
 
 ### Environment Setup
 
 1. **Clone and navigate to the repository**:
 
 ```bash
-git clone https://github.com/DevinW-sudo/CLIFS.git
-cd CLIFS
+git clone https://github.com/rainfireliang/CLIFS_Multi.git
+cd CLIFS_Multi
 ```
 
 2. **Download fine-tuned model and place in proper directory**:
@@ -60,7 +152,7 @@ cd CLIFS
 DIR="models/best_mbert_model/best_mbert_model/modern_BERT_fusion_augmented_data_finegrain"
 mkdir -p "$DIR"
 
-curl -s https://api.github.com/repos/DevinW-sudo/CLIFS/releases/tags/v0.1.0 \
+curl -s https://api.github.com/repos/rainfireliang/CLIFS_Multi/releases/tags/v0.1.0 \
 | jq -r '.assets[].browser_download_url' \
 | while read -r url; do
     echo "Downloading $(basename "$url") ..."
@@ -88,7 +180,7 @@ conda env create -f environment_cpu.yml
 conda activate clifs_cpu
 ```
 
-1. **Install additional dependencies**:
+5. **Install additional dependencies**:
 
 ```bash
 pip install git+https://github.com/huggingface/transformers.git@31ab7168ff7e07f61c90134e5238c4d97606aa70
